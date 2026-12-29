@@ -11,8 +11,8 @@ const gameOverScreen = document.getElementById('gameOverScreen');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
 
-const LANES = [100, 240, 380];
-const PLAYER_Y = 590;
+const LANES = [140, 300, 460];
+const PLAYER_Y = 670;
 
 let animationId = null;
 let lastTime = 0;
@@ -219,7 +219,7 @@ function update(dt) {
 }
 
 function drawTracks() {
-  ctx.fillStyle = '#1e293b';
+  ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   // Gravel beds & rails for 3 lanes
