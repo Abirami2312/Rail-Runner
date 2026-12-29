@@ -29,6 +29,8 @@ let spawnTimer = 0;
 let coinTimer = 0;
 let animTime = 0;
 let wheelAngle = 0;
+let dangerDetected = false;
+let shakeTimer = 0;
 
 const player = {
   lane: 0,
@@ -57,6 +59,8 @@ function resetGame() {
   obstacles = [];
   pickups = [];
   trackDamages = [];
+  dangerDetected = false;
+  shakeTimer = 0;
 
   player.lane = 0;
   player.x = LANES[0];
@@ -225,9 +229,32 @@ function update(dt) {
     damageTimer = 0.9 + Math.random() * 1.1;
   }
 
+  dangerDetected = false;
+  if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
   for (let i = trackDamages.length - 1; i >= 0; i--) {
-    trackDamages[i].y += speed * dt;
-    if (trackDamages[i].y > canvas.height + 120) {
+    const dmg = trackDamages[i];
+    dmg.y += speed * dt;
+
+    const sameLane = Math.abs(player.x - dmg.x) < 35;
+    // Detect dangerous area ahead on the current track
+    if (sameLane && dmg.y < player.y && player.y - dmg.y < 200) {
+      dangerDetected = true;
+    }
+
+    // Vehicle interaction with damaged track sections
+    const onDamage = sameLane && Math.abs(player.y - dmg.y) < dmg.height * 0.42;
+    if (onDamage && player.jumpZ <= 12) {
+      if (dmg.type === 'missing_sleepers') {
+        shakeTimer = 0.25;
+        speed = Math.max(260, speed - 40 * dt);
+      } else if (dmg.type === 'broken_rail' || dmg.type === 'damaged_section') {
+        endGame();
+        return;
+      }
+    }
+
+    if (dmg.y > canvas.height + 120) {
       trackDamages.splice(i, 1);
     }
   }
@@ -388,9 +415,10 @@ function draw() {
   ctx.fill();
 
   // Draw 2D railway maintenance vehicle with animations
+  const shakeX = shakeTimer > 0 ? (Math.random() - 0.5) * 8 : 0;
   const bobY = isRunning && !player.isJumping ? Math.sin(animTime * 22) * 1.2 : 0;
   const drawY = player.y - player.jumpZ + bobY;
-  const vx = player.x;
+  const vx = player.x + shakeX;
   const vy = drawY;
   const tilt = (LANES[player.lane] - player.x) * 0.0025;
 
@@ -454,12 +482,28 @@ function draw() {
   ctx.fillStyle = '#d97706';
   ctx.fillRect(-16, 2, 32, 18);
 
-  // Blinking amber warning beacon on roof
-  const beaconOn = !isRunning || Math.sin(animTime * 8) > 0;
+  // Blinking warning beacon on roof (red when danger detected, amber otherwise)
+  const beaconRate = dangerDetected ? 18 : 8;
+  const beaconOn = !isRunning || Math.sin(animTime * beaconRate) > 0;
   ctx.beginPath();
   ctx.arc(0, -2, 5, 0, Math.PI * 2);
-  ctx.fillStyle = beaconOn ? '#fef08a' : '#b45309';
+  ctx.fillStyle = dangerDetected
+    ? (beaconOn ? '#ef4444' : '#7f1d1d')
+    : (beaconOn ? '#fef08a' : '#b45309');
   ctx.fill();
+
+  // Danger detection indicator above vehicle
+  if (dangerDetected && isRunning) {
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(0, -44, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 0, -43);
+  }
 
   ctx.restore();
 }
