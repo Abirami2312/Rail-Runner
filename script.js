@@ -2,10 +2,11 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
 const scoreEl = document.getElementById('score');
-const coinsEl = document.getElementById('coins');
+const levelEl = document.getElementById('level');
+const speedEl = document.getElementById('speed');
+const progressEl = document.getElementById('progress');
 const healthEl = document.getElementById('health');
 const timerEl = document.getElementById('timer');
-const highScoreEl = document.getElementById('high-score');
 const finalScoreEl = document.getElementById('finalScore');
 const finalCoinsEl = document.getElementById('finalCoins');
 const completeScoreEl = document.getElementById('completeScore');
@@ -35,7 +36,6 @@ let health = 3;
 let invulnTimer = 0;
 let timeLeft = 0;
 let highScore = Number(localStorage.getItem('railRunnerHighScore') || 0);
-highScoreEl.textContent = highScore;
 
 let speed = 340;
 let trackOffset = 0;
@@ -87,8 +87,9 @@ function resetGame() {
   player.isJumping = false;
 
   scoreEl.textContent = '0';
-  coinsEl.textContent = '0';
   healthEl.textContent = '3';
+  speedEl.textContent = String(Math.round(speed));
+  progressEl.textContent = isTrainingMode ? '--' : '0%';
 }
 
 function startGame(level = 1) {
@@ -112,6 +113,8 @@ function startGame(level = 1) {
     timeLeft = 0;
     timerEl.textContent = '--';
   }
+  levelEl.textContent = String(currentLevel);
+  speedEl.textContent = String(Math.round(speed));
   isRunning = true;
   startScreen.classList.add('hidden');
   gameOverScreen.classList.add('hidden');
@@ -127,6 +130,9 @@ function startTraining() {
   wallWidth = 72;
   timeLeft = 0;
   timerEl.textContent = '--';
+  levelEl.textContent = 'TRN';
+  speedEl.textContent = '240';
+  progressEl.textContent = '--';
   resetGame();
   speed = 240;
   // Pre-place a few spaced-out damaged track sections for practice (no time limit)
@@ -151,7 +157,6 @@ function completeLevel() {
   if (finalScore > highScore) {
     highScore = finalScore;
     localStorage.setItem('railRunnerHighScore', String(highScore));
-    highScoreEl.textContent = highScore;
   }
 
   completeScoreEl.textContent = finalScore;
@@ -185,7 +190,6 @@ function endGame() {
   if (finalScore > highScore) {
     highScore = finalScore;
     localStorage.setItem('railRunnerHighScore', String(highScore));
-    highScoreEl.textContent = highScore;
   }
 
   finalScoreEl.textContent = finalScore;
@@ -282,6 +286,12 @@ function update(dt) {
   }
   score += dt * 25;
   scoreEl.textContent = Math.floor(score);
+  speedEl.textContent = String(Math.round(speed));
+
+  if (checkpoint) {
+    const pct = Math.max(0, Math.min(100, Math.round(((checkpoint.y + 2600) / (player.y + 2600)) * 100)));
+    progressEl.textContent = `${pct}%`;
+  }
 
   trackOffset = (trackOffset + speed * dt) % 48;
   animTime += dt;
@@ -432,7 +442,6 @@ function update(dt) {
     if (hitX && hitY) {
       coins += 1;
       score += 50;
-      coinsEl.textContent = coins;
       pickups.splice(i, 1);
       continue;
     }
