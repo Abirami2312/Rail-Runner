@@ -4,6 +4,7 @@ const ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score');
 const coinsEl = document.getElementById('coins');
 const healthEl = document.getElementById('health');
+const timerEl = document.getElementById('timer');
 const highScoreEl = document.getElementById('high-score');
 const finalScoreEl = document.getElementById('finalScore');
 const finalCoinsEl = document.getElementById('finalCoins');
@@ -32,6 +33,7 @@ let score = 0;
 let coins = 0;
 let health = 3;
 let invulnTimer = 0;
+let timeLeft = 0;
 let highScore = Number(localStorage.getItem('railRunnerHighScore') || 0);
 highScoreEl.textContent = highScore;
 
@@ -104,6 +106,11 @@ function startGame(level = 1) {
   if (currentLevel === 2) {
     speed = 390;
     damageTimer = 0.45;
+    timeLeft = 25;
+    timerEl.textContent = '25s';
+  } else {
+    timeLeft = 0;
+    timerEl.textContent = '--';
   }
   isRunning = true;
   startScreen.classList.add('hidden');
@@ -118,6 +125,8 @@ function startTraining() {
   currentLevel = 1;
   LANES = [200, 400];
   wallWidth = 72;
+  timeLeft = 0;
+  timerEl.textContent = '--';
   resetGame();
   speed = 240;
   // Pre-place a few spaced-out damaged track sections for practice (no time limit)
@@ -278,7 +287,15 @@ function update(dt) {
   animTime += dt;
   wheelAngle += (speed * dt) * 0.08;
 
-  // Finishing checkpoint for Level 1
+  // Level 2 countdown timer
+  if (!isTrainingMode && currentLevel === 2) {
+    timeLeft -= dt;
+    timerEl.textContent = `${Math.ceil(Math.max(0, timeLeft))}s`;
+    if (timeLeft <= 0) {
+      endGame();
+      return;
+    }
+  }
   if (checkpoint) {
     checkpoint.y += speed * dt;
     if (checkpoint.y >= player.y) {
