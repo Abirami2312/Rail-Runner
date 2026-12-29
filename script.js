@@ -99,12 +99,18 @@ function jump() {
   player.jumpVel = 520;
 }
 
+const keys = {};
+
 document.addEventListener('keydown', (e) => {
+  keys[e.key] = true;
+
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
     moveLane(-1);
   } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
     moveLane(1);
-  } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+  } else if (e.key === ' ') {
     e.preventDefault();
     if (!isRunning && !startScreen.classList.contains('hidden')) {
       startGame();
@@ -112,6 +118,10 @@ document.addEventListener('keydown', (e) => {
       jump();
     }
   }
+});
+
+document.addEventListener('keyup', (e) => {
+  keys[e.key] = false;
 });
 
 startBtn.addEventListener('click', startGame);
@@ -151,6 +161,15 @@ function update(dt) {
   // Smooth horizontal lane transition
   const targetX = LANES[player.lane];
   player.x += (targetX - player.x) * Math.min(1, dt * 16);
+
+  // Forward / backward position adjustment
+  const moveSpeed = 280;
+  if (keys['ArrowUp'] || keys['w'] || keys['W']) {
+    player.y = Math.max(120, player.y - moveSpeed * dt);
+  }
+  if (keys['ArrowDown'] || keys['s'] || keys['S']) {
+    player.y = Math.min(canvas.height - 60, player.y + moveSpeed * dt);
+  }
 
   // Jump physics
   if (player.isJumping) {
