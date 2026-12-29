@@ -27,6 +27,8 @@ let speed = 340;
 let trackOffset = 0;
 let spawnTimer = 0;
 let coinTimer = 0;
+let animTime = 0;
+let wheelAngle = 0;
 
 const player = {
   lane: 0,
@@ -157,6 +159,8 @@ function update(dt) {
   scoreEl.textContent = Math.floor(score);
 
   trackOffset = (trackOffset + speed * dt) % 48;
+  animTime += dt;
+  wheelAngle += (speed * dt) * 0.08;
 
   // Smooth horizontal lane transition, clamped to the two railway tracks
   const targetX = LANES[player.lane];
@@ -312,43 +316,81 @@ function draw() {
   ctx.ellipse(player.x, player.y + 22, 20 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Draw 2D railway maintenance vehicle
-  const drawY = player.y - player.jumpZ;
+  // Draw 2D railway maintenance vehicle with animations
+  const bobY = isRunning && !player.isJumping ? Math.sin(animTime * 22) * 1.2 : 0;
+  const drawY = player.y - player.jumpZ + bobY;
   const vx = player.x;
   const vy = drawY;
+  const tilt = (LANES[player.lane] - player.x) * 0.0025;
 
-  // Steel rail wheels
-  ctx.fillStyle = '#475569';
-  ctx.fillRect(vx - 26, vy - 20, 6, 12);
-  ctx.fillRect(vx + 20, vy - 20, 6, 12);
-  ctx.fillRect(vx - 26, vy + 8, 6, 12);
-  ctx.fillRect(vx + 20, vy + 8, 6, 12);
+  ctx.save();
+  ctx.translate(vx, vy);
+  ctx.rotate(tilt);
+
+  // Headlight beams projecting forward
+  const beamGrad = ctx.createLinearGradient(0, -28, 0, -150);
+  beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.35)');
+  beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+  ctx.fillStyle = beamGrad;
+  ctx.beginPath();
+  ctx.moveTo(-16, -28);
+  ctx.lineTo(-42, -150);
+  ctx.lineTo(42, -150);
+  ctx.lineTo(16, -28);
+  ctx.closePath();
+  ctx.fill();
+
+  // Steel rail wheels with rotation spoke
+  const wheelPositions = [
+    [-23, -14],
+    [23, -14],
+    [-23, 14],
+    [23, 14]
+  ];
+  for (const [wx, wy] of wheelPositions) {
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(wx - 3, wy - 6, 6, 12);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(wx - 2, wy + Math.sin(wheelAngle) * 4);
+    ctx.lineTo(wx + 2, wy + Math.sin(wheelAngle) * 4);
+    ctx.stroke();
+  }
 
   // Main yellow maintenance vehicle body
   ctx.fillStyle = '#f59e0b';
   ctx.beginPath();
-  ctx.roundRect(vx - 22, vy - 28, 44, 56, 8);
+  ctx.roundRect(-22, -28, 44, 56, 8);
   ctx.fill();
 
   // Front hazard bumper
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(vx - 20, vy - 28, 40, 6);
+  ctx.fillRect(-20, -28, 40, 6);
+
+  // Front headlight bulbs
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(-16, -29, 7, 4);
+  ctx.fillRect(9, -29, 7, 4);
 
   // Cab windshield
   ctx.fillStyle = '#38bdf8';
   ctx.beginPath();
-  ctx.roundRect(vx - 15, vy - 18, 30, 14, 4);
+  ctx.roundRect(-15, -18, 30, 14, 4);
   ctx.fill();
 
   // Rear flatbed / tool rack
   ctx.fillStyle = '#d97706';
-  ctx.fillRect(vx - 16, vy + 2, 32, 18);
+  ctx.fillRect(-16, 2, 32, 18);
 
-  // Amber warning beacon on roof
+  // Blinking amber warning beacon on roof
+  const beaconOn = !isRunning || Math.sin(animTime * 8) > 0;
   ctx.beginPath();
-  ctx.arc(vx, vy - 2, 5, 0, Math.PI * 2);
-  ctx.fillStyle = '#fef08a';
+  ctx.arc(0, -2, 5, 0, Math.PI * 2);
+  ctx.fillStyle = beaconOn ? '#fef08a' : '#b45309';
   ctx.fill();
+
+  ctx.restore();
 }
 
 function gameLoop(now) {
