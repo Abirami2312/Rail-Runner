@@ -43,6 +43,8 @@ const player = {
 
 let obstacles = [];
 let pickups = [];
+let trackDamages = [];
+let damageTimer = 0.8;
 
 function resetGame() {
   score = 0;
@@ -51,8 +53,10 @@ function resetGame() {
   trackOffset = 0;
   spawnTimer = 0.6;
   coinTimer = 0.4;
+  damageTimer = 0.8;
   obstacles = [];
   pickups = [];
+  trackDamages = [];
 
   player.lane = 0;
   player.x = LANES[0];
@@ -153,6 +157,19 @@ function spawnCoin() {
   });
 }
 
+function spawnTrackDamage() {
+  const lane = Math.floor(Math.random() * 2);
+  const types = ['broken_rail', 'missing_sleepers', 'damaged_section'];
+  const type = types[Math.floor(Math.random() * types.length)];
+  trackDamages.push({
+    lane,
+    x: LANES[lane],
+    y: -100,
+    height: 84,
+    type
+  });
+}
+
 function update(dt) {
   speed += dt * 10;
   score += dt * 25;
@@ -200,6 +217,19 @@ function update(dt) {
   if (coinTimer <= 0) {
     spawnCoin();
     coinTimer = 0.6 + Math.random() * 0.6;
+  }
+
+  damageTimer -= dt;
+  if (damageTimer <= 0) {
+    spawnTrackDamage();
+    damageTimer = 0.9 + Math.random() * 1.1;
+  }
+
+  for (let i = trackDamages.length - 1; i >= 0; i--) {
+    trackDamages[i].y += speed * dt;
+    if (trackDamages[i].y > canvas.height + 120) {
+      trackDamages.splice(i, 1);
+    }
   }
 
   // Update obstacles & check collisions
@@ -280,6 +310,47 @@ function drawTracks() {
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(laneX - 34, 0, 6, canvas.height);
     ctx.fillRect(laneX + 28, 0, 6, canvas.height);
+  }
+
+  // Broken rails, missing sleepers, and damaged railway sections
+  for (const dmg of trackDamages) {
+    const top = dmg.y - dmg.height / 2;
+
+    if (dmg.type === 'missing_sleepers' || dmg.type === 'damaged_section') {
+      // Cover sleepers with darkened/cracked ballast
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(dmg.x - 50, top, 100, dmg.height);
+
+      // Re-draw rails over the missing-sleeper gap
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(dmg.x - 34, top, 6, dmg.height);
+      ctx.fillRect(dmg.x + 28, top, 6, dmg.height);
+    }
+
+    if (dmg.type === 'broken_rail' || dmg.type === 'damaged_section') {
+      // Gap in the steel rails
+      ctx.fillStyle = '#273549';
+      ctx.fillRect(dmg.x - 36, dmg.y - 16, 10, 32);
+      ctx.fillRect(dmg.x + 26, dmg.y - 16, 10, 32);
+
+      // Jagged/bent rail ends
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(dmg.x - 34, dmg.y - 20, 8, 5);
+      ctx.fillRect(dmg.x - 35, dmg.y + 15, 8, 5);
+      ctx.fillRect(dmg.x + 27, dmg.y - 20, 8, 5);
+      ctx.fillRect(dmg.x + 28, dmg.y + 15, 8, 5);
+    }
+
+    if (dmg.type === 'damaged_section') {
+      // Cracked ballast / hazard markings
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dmg.x - 24, dmg.y - 12);
+      ctx.lineTo(dmg.x - 6, dmg.y + 4);
+      ctx.lineTo(dmg.x + 18, dmg.y - 8);
+      ctx.stroke();
+    }
   }
 }
 
