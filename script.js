@@ -13,12 +13,18 @@ const completeScoreEl = document.getElementById('completeScore');
 const completeCoinsEl = document.getElementById('completeCoins');
 const completeTitleEl = document.getElementById('completeTitle');
 const startScreen = document.getElementById('startScreen');
+const pauseScreen = document.getElementById('pauseScreen');
 const gameOverScreen = document.getElementById('gameOverScreen');
 const levelCompleteScreen = document.getElementById('levelCompleteScreen');
 const startBtn = document.getElementById('startBtn');
 const trainingBtn = document.getElementById('trainingBtn');
+const resumeBtn = document.getElementById('resumeBtn');
+const pauseRestartBtn = document.getElementById('pauseRestartBtn');
+const pauseMenuBtn = document.getElementById('pauseMenuBtn');
 const restartBtn = document.getElementById('restartBtn');
+const gameOverMenuBtn = document.getElementById('gameOverMenuBtn');
 const nextRunBtn = document.getElementById('nextRunBtn');
+const victoryMenuBtn = document.getElementById('victoryMenuBtn');
 
 let LANES = [200, 400];
 const PLAYER_Y = 670;
@@ -28,6 +34,7 @@ let currentLevel = 1;
 let animationId = null;
 let lastTime = 0;
 let isRunning = false;
+let isPaused = false;
 let isTrainingMode = false;
 
 let score = 0;
@@ -116,7 +123,9 @@ function startGame(level = 1) {
   levelEl.textContent = String(currentLevel);
   speedEl.textContent = String(Math.round(speed));
   isRunning = true;
+  isPaused = false;
   startScreen.classList.add('hidden');
+  pauseScreen.classList.add('hidden');
   gameOverScreen.classList.add('hidden');
   levelCompleteScreen.classList.add('hidden');
   lastTime = performance.now();
@@ -142,11 +151,43 @@ function startTraining() {
     { lane: 0, x: LANES[0], y: -360, height: 84, type: 'damaged_section' }
   ];
   isRunning = true;
+  isPaused = false;
   startScreen.classList.add('hidden');
+  pauseScreen.classList.add('hidden');
   gameOverScreen.classList.add('hidden');
   levelCompleteScreen.classList.add('hidden');
   lastTime = performance.now();
   animationId = requestAnimationFrame(gameLoop);
+}
+
+function pauseGame() {
+  if (!isRunning || isPaused) return;
+  isPaused = true;
+  if (animationId) cancelAnimationFrame(animationId);
+  pauseScreen.classList.remove('hidden');
+}
+
+function resumeGame() {
+  if (!isRunning || !isPaused) return;
+  isPaused = false;
+  pauseScreen.classList.add('hidden');
+  lastTime = performance.now();
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+function goToMainMenu() {
+  isRunning = false;
+  isPaused = false;
+  if (animationId) cancelAnimationFrame(animationId);
+  currentLevel = 1;
+  LANES = [200, 400];
+  wallWidth = 72;
+  resetGame();
+  pauseScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  levelCompleteScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  draw();
 }
 
 function completeLevel() {
@@ -214,6 +255,14 @@ const keys = {};
 document.addEventListener('keydown', (e) => {
   keys[e.key] = true;
 
+  if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+    if (isRunning) {
+      if (isPaused) resumeGame();
+      else pauseGame();
+    }
+    return;
+  }
+
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
     moveLane(-1);
   } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
@@ -236,8 +285,13 @@ document.addEventListener('keyup', (e) => {
 
 startBtn.addEventListener('click', () => startGame(1));
 trainingBtn.addEventListener('click', startTraining);
+resumeBtn.addEventListener('click', resumeGame);
+pauseRestartBtn.addEventListener('click', () => (isTrainingMode ? startTraining() : startGame(currentLevel)));
+pauseMenuBtn.addEventListener('click', goToMainMenu);
 restartBtn.addEventListener('click', () => (isTrainingMode ? startTraining() : startGame(currentLevel)));
+gameOverMenuBtn.addEventListener('click', goToMainMenu);
 nextRunBtn.addEventListener('click', () => startGame(currentLevel === 1 ? 2 : 1));
+victoryMenuBtn.addEventListener('click', goToMainMenu);
 
 function spawnObstacle() {
   const lane = Math.floor(Math.random() * 2);
@@ -694,7 +748,7 @@ function draw() {
 }
 
 function gameLoop(now) {
-  if (!isRunning) return;
+  if (!isRunning || isPaused) return;
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 

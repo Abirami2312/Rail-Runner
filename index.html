@@ -52,12 +52,25 @@
       </div>
     </div>
 
+    <div id="pauseScreen" class="overlay hidden">
+      <h2>PAUSED</h2>
+      <p class="subtitle">Take a breather on the tracks.</p>
+      <div class="start-actions">
+        <button id="resumeBtn" class="btn">RESUME</button>
+        <button id="pauseRestartBtn" class="btn btn-secondary">RESTART</button>
+        <button id="pauseMenuBtn" class="btn btn-secondary">MAIN MENU</button>
+      </div>
+    </div>
+
     <div id="gameOverScreen" class="overlay hidden">
       <h2>GAME OVER</h2>
       <p class="final-stats">
         Score: <strong id="finalScore">0</strong> &bull; Coins: <strong id="finalCoins">0</strong>
       </p>
-      <button id="restartBtn" class="btn">PLAY AGAIN</button>
+      <div class="start-actions">
+        <button id="restartBtn" class="btn">RESTART</button>
+        <button id="gameOverMenuBtn" class="btn btn-secondary">MAIN MENU</button>
+      </div>
     </div>
 
     <div id="levelCompleteScreen" class="overlay hidden">
@@ -66,7 +79,10 @@
       <p class="final-stats">
         Score: <strong id="completeScore">0</strong> &bull; Coins: <strong id="completeCoins">0</strong>
       </p>
-      <button id="nextRunBtn" class="btn">NEXT LEVEL (LEVEL 2)</button>
+      <div class="start-actions">
+        <button id="nextRunBtn" class="btn">NEXT LEVEL (LEVEL 2)</button>
+        <button id="victoryMenuBtn" class="btn btn-secondary">MAIN MENU</button>
+      </div>
     </div>
   </div>
 
