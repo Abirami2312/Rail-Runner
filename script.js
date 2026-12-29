@@ -52,7 +52,79 @@ let animTime = 0;
 let wheelAngle = 0;
 let dangerDetected = false;
 let shakeTimer = 0;
+let damageFlash = 0;
 let checkpoint = null;
+let sparks = [];
+let transitionBanner = null;
+
+// Web Audio API engine & sound effects
+let audioCtx = null;
+let engineOsc = null;
+let engineGain = null;
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) audioCtx = new AudioCtx();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function startEngineSound() {
+  initAudio();
+  if (!audioCtx || engineOsc) return;
+  engineOsc = audioCtx.createOscillator();
+  engineGain = audioCtx.createGain();
+  engineOsc.type = 'sawtooth';
+  engineOsc.frequency.value = 55;
+  engineGain.gain.value = 0.03;
+  engineOsc.connect(engineGain);
+  engineGain.connect(audioCtx.destination);
+  engineOsc.start();
+}
+
+function stopEngineSound() {
+  if (engineOsc) {
+    try {
+      engineOsc.stop();
+      engineOsc.disconnect();
+    } catch (_) {}
+    engineOsc = null;
+    engineGain = null;
+  }
+}
+
+function playSfx(freq, duration, type = 'square', volume = 0.06) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function spawnSparks(x, y, color = '#fbbf24') {
+  for (let i = 0; i < 14; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 80 + Math.random() * 180;
+    sparks.push({
+      x,
+      y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      life: 0.35 + Math.random() * 0.2,
+      maxLife: 0.55,
+      color
+    });
+  }
+}
 
 const player = {
   lane: 0,
@@ -85,6 +157,8 @@ function resetGame() {
   trackDamages = [];
   dangerDetected = false;
   shakeTimer = 0;
+  damageFlash = 0;
+  sparks = [];
   checkpoint = isTrainingMode ? null : { y: -2600 };
 
   player.lane = 0;
@@ -122,6 +196,8 @@ function startGame(level = 1) {
   }
   levelEl.textContent = String(currentLevel);
   speedEl.textContent = String(Math.round(speed));
+  transitionBanner = { text: `LEVEL ${currentLevel}`, timer: 1.5 };
+  startEngineSound();
   isRunning = true;
   isPaused = false;
   startScreen.classList.add('hidden');
@@ -142,6 +218,8 @@ function startTraining() {
   levelEl.textContent = 'TRN';
   speedEl.textContent = '240';
   progressEl.textContent = '--';
+  transitionBanner = { text: 'TRAINING MODE', timer: 1.5 };
+  startEngineSound();
   resetGame();
   speed = 240;
   // Pre-place a few spaced-out damaged track sections for practice (no time limit)
@@ -163,6 +241,7 @@ function startTraining() {
 function pauseGame() {
   if (!isRunning || isPaused) return;
   isPaused = true;
+  stopEngineSound();
   if (animationId) cancelAnimationFrame(animationId);
   pauseScreen.classList.remove('hidden');
 }
@@ -170,6 +249,7 @@ function pauseGame() {
 function resumeGame() {
   if (!isRunning || !isPaused) return;
   isPaused = false;
+  startEngineSound();
   pauseScreen.classList.add('hidden');
   lastTime = performance.now();
   animationId = requestAnimationFrame(gameLoop);
@@ -178,6 +258,7 @@ function resumeGame() {
 function goToMainMenu() {
   isRunning = false;
   isPaused = false;
+  stopEngineSound();
   if (animationId) cancelAnimationFrame(animationId);
   currentLevel = 1;
   LANES = [200, 400];
@@ -192,6 +273,8 @@ function goToMainMenu() {
 
 function completeLevel() {
   isRunning = false;
+  stopEngineSound();
+  playSfx(660, 0.25, 'triangle', 0.08);
   if (animationId) cancelAnimationFrame(animationId);
 
   const finalScore = Math.floor(score);
@@ -217,7 +300,10 @@ function takeDamage() {
   health -= 1;
   healthEl.textContent = String(Math.max(0, health));
   shakeTimer = 0.35;
+  damageFlash = 0.35;
   invulnTimer = 1.0;
+  spawnSparks(player.x, player.y, '#ef4444');
+  playSfx(140, 0.22, 'sawtooth', 0.09);
   if (health <= 0) {
     endGame();
   }
@@ -225,6 +311,7 @@ function takeDamage() {
 
 function endGame() {
   isRunning = false;
+  stopEngineSound();
   if (animationId) cancelAnimationFrame(animationId);
 
   const finalScore = Math.floor(score);
@@ -248,6 +335,7 @@ function jump() {
   if (!isRunning || player.isJumping) return;
   player.isJumping = true;
   player.jumpVel = 520;
+  playSfx(360, 0.12, 'sine', 0.06);
 }
 
 const keys = {};
@@ -350,6 +438,21 @@ function update(dt) {
   trackOffset = (trackOffset + speed * dt) % 48;
   animTime += dt;
   wheelAngle += (speed * dt) * 0.08;
+  if (engineOsc) {
+    engineOsc.frequency.value = 45 + (speed / 400) * 35;
+  }
+  if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt);
+  if (transitionBanner) {
+    transitionBanner.timer -= dt;
+    if (transitionBanner.timer <= 0) transitionBanner = null;
+  }
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.life -= dt;
+    if (s.life <= 0) sparks.splice(i, 1);
+  }
 
   // Level 2 countdown timer
   if (!isTrainingMode && currentLevel === 2) {
@@ -496,6 +599,7 @@ function update(dt) {
     if (hitX && hitY) {
       coins += 1;
       score += 50;
+      playSfx(880, 0.09, 'sine', 0.05);
       pickups.splice(i, 1);
       continue;
     }
@@ -745,6 +849,32 @@ function draw() {
   }
 
   ctx.restore();
+
+  // Collision spark particles
+  for (const s of sparks) {
+    ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+    ctx.fillStyle = s.color;
+    ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+
+  // Red collision screen flash
+  if (damageFlash > 0) {
+    ctx.fillStyle = `rgba(239, 68, 68, ${damageFlash * 0.6})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Level transition banner animation
+  if (transitionBanner) {
+    const alpha = Math.min(1, transitionBanner.timer * 1.5);
+    ctx.fillStyle = `rgba(15, 23, 42, ${0.82 * alpha})`;
+    ctx.fillRect(0, canvas.height / 2 - 42, canvas.width, 84);
+    ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+    ctx.font = '900 32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(transitionBanner.text, canvas.width / 2, canvas.height / 2);
+  }
 }
 
 function gameLoop(now) {
