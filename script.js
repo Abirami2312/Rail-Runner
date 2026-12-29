@@ -158,17 +158,20 @@ function update(dt) {
 
   trackOffset = (trackOffset + speed * dt) % 48;
 
-  // Smooth horizontal lane transition
+  // Smooth horizontal lane transition, clamped to the two railway tracks
   const targetX = LANES[player.lane];
   player.x += (targetX - player.x) * Math.min(1, dt * 16);
+  player.x = Math.max(LANES[0], Math.min(LANES[LANES.length - 1], player.x));
 
-  // Forward / backward position adjustment
+  // Forward / backward position adjustment, clamped to the playable game area
   const moveSpeed = 280;
+  const minY = 110;
+  const maxY = canvas.height - 40;
   if (keys['ArrowUp'] || keys['w'] || keys['W']) {
-    player.y = Math.max(120, player.y - moveSpeed * dt);
+    player.y = Math.max(minY, player.y - moveSpeed * dt);
   }
   if (keys['ArrowDown'] || keys['s'] || keys['S']) {
-    player.y = Math.min(canvas.height - 60, player.y + moveSpeed * dt);
+    player.y = Math.min(maxY, player.y + moveSpeed * dt);
   }
 
   // Jump physics
