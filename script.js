@@ -326,13 +326,13 @@ function endGame() {
 }
 
 function moveLane(dir) {
-  if (!isRunning) return;
+  if (!isRunning || isPaused) return;
   const next = Math.max(0, Math.min(1, player.lane + dir));
   player.lane = next;
 }
 
 function jump() {
-  if (!isRunning || player.isJumping) return;
+  if (!isRunning || isPaused || player.isJumping) return;
   player.isJumping = true;
   player.jumpVel = 520;
   playSfx(360, 0.12, 'sine', 0.06);
