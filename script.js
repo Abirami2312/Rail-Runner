@@ -11,7 +11,7 @@ const gameOverScreen = document.getElementById('gameOverScreen');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
 
-const LANES = [140, 300, 460];
+const LANES = [200, 400];
 const PLAYER_Y = 670;
 
 let animationId = null;
@@ -29,8 +29,8 @@ let spawnTimer = 0;
 let coinTimer = 0;
 
 const player = {
-  lane: 1,
-  x: LANES[1],
+  lane: 0,
+  x: LANES[0],
   y: PLAYER_Y,
   width: 42,
   height: 54,
@@ -52,8 +52,8 @@ function resetGame() {
   obstacles = [];
   pickups = [];
 
-  player.lane = 1;
-  player.x = LANES[1];
+  player.lane = 0;
+  player.x = LANES[0];
   player.jumpZ = 0;
   player.jumpVel = 0;
   player.isJumping = false;
@@ -89,7 +89,7 @@ function endGame() {
 
 function moveLane(dir) {
   if (!isRunning) return;
-  const next = Math.max(0, Math.min(2, player.lane + dir));
+  const next = Math.max(0, Math.min(1, player.lane + dir));
   player.lane = next;
 }
 
@@ -118,7 +118,7 @@ startBtn.addEventListener('click', startGame);
 restartBtn.addEventListener('click', startGame);
 
 function spawnObstacle() {
-  const lane = Math.floor(Math.random() * 3);
+  const lane = Math.floor(Math.random() * 2);
   const isLowBarrier = Math.random() < 0.35;
   obstacles.push({
     lane,
@@ -132,7 +132,7 @@ function spawnObstacle() {
 }
 
 function spawnCoin() {
-  const lane = Math.floor(Math.random() * 3);
+  const lane = Math.floor(Math.random() * 2);
   pickups.push({
     lane,
     x: LANES[lane],
@@ -219,24 +219,41 @@ function update(dt) {
 }
 
 function drawTracks() {
+  // Industrial concrete/asphalt base
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Gravel beds & rails for 3 lanes
-  for (const laneX of LANES) {
-    ctx.fillStyle = '#273549';
-    ctx.fillRect(laneX - 48, 0, 96, canvas.height);
+  // Side industrial walls / warehouse platforms
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 0, 72, canvas.height);
+  ctx.fillRect(canvas.width - 72, 0, 72, canvas.height);
 
-    // Wooden sleepers
-    ctx.fillStyle = '#475569';
+  // Hazard-striped concrete curbs
+  for (let y = trackOffset - 48; y < canvas.height; y += 48) {
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(66, y, 6, 24);
+    ctx.fillRect(canvas.width - 72, y, 6, 24);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(66, y + 24, 6, 24);
+    ctx.fillRect(canvas.width - 72, y + 24, 6, 24);
+  }
+
+  // Two railway tracks with ballast, wooden sleepers, and steel rails
+  for (const laneX of LANES) {
+    // Gravel ballast bed
+    ctx.fillStyle = '#273549';
+    ctx.fillRect(laneX - 58, 0, 116, canvas.height);
+
+    // Wooden railway sleepers
+    ctx.fillStyle = '#78350f';
     for (let y = trackOffset - 48; y < canvas.height; y += 48) {
-      ctx.fillRect(laneX - 38, y, 76, 8);
+      ctx.fillRect(laneX - 46, y, 92, 10);
     }
 
     // Steel rails
     ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(laneX - 30, 0, 5, canvas.height);
-    ctx.fillRect(laneX + 25, 0, 5, canvas.height);
+    ctx.fillRect(laneX - 34, 0, 6, canvas.height);
+    ctx.fillRect(laneX + 28, 0, 6, canvas.height);
   }
 }
 
