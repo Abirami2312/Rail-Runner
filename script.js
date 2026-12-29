@@ -3,6 +3,7 @@ const ctx = canvas.getContext('2d');
 
 const scoreEl = document.getElementById('score');
 const coinsEl = document.getElementById('coins');
+const healthEl = document.getElementById('health');
 const highScoreEl = document.getElementById('high-score');
 const finalScoreEl = document.getElementById('finalScore');
 const finalCoinsEl = document.getElementById('finalCoins');
@@ -20,6 +21,8 @@ let isRunning = false;
 
 let score = 0;
 let coins = 0;
+let health = 3;
+let invulnTimer = 0;
 let highScore = Number(localStorage.getItem('railRunnerHighScore') || 0);
 highScoreEl.textContent = highScore;
 
@@ -51,6 +54,8 @@ let damageTimer = 0.8;
 function resetGame() {
   score = 0;
   coins = 0;
+  health = 3;
+  invulnTimer = 0;
   speed = 340;
   trackOffset = 0;
   spawnTimer = 0.6;
@@ -70,6 +75,7 @@ function resetGame() {
 
   scoreEl.textContent = '0';
   coinsEl.textContent = '0';
+  healthEl.textContent = '3';
 }
 
 function startGame() {
@@ -79,6 +85,17 @@ function startGame() {
   gameOverScreen.classList.add('hidden');
   lastTime = performance.now();
   animationId = requestAnimationFrame(gameLoop);
+}
+
+function takeDamage() {
+  if (invulnTimer > 0) return;
+  health -= 1;
+  healthEl.textContent = String(Math.max(0, health));
+  shakeTimer = 0.35;
+  invulnTimer = 1.0;
+  if (health <= 0) {
+    endGame();
+  }
 }
 
 function endGame() {
@@ -231,6 +248,7 @@ function update(dt) {
 
   dangerDetected = false;
   if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+  if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
 
   for (let i = trackDamages.length - 1; i >= 0; i--) {
     const dmg = trackDamages[i];
@@ -249,8 +267,8 @@ function update(dt) {
         shakeTimer = 0.25;
         speed = Math.max(260, speed - 40 * dt);
       } else if (dmg.type === 'broken_rail' || dmg.type === 'damaged_section') {
-        endGame();
-        return;
+        takeDamage();
+        if (!isRunning) return;
       }
     }
 
@@ -269,8 +287,8 @@ function update(dt) {
 
     if (hitX && hitY) {
       if (!(obs.jumpable && player.jumpZ > 28)) {
-        endGame();
-        return;
+        takeDamage();
+        if (!isRunning) return;
       }
     }
 
@@ -425,6 +443,9 @@ function draw() {
   ctx.save();
   ctx.translate(vx, vy);
   ctx.rotate(tilt);
+  if (invulnTimer > 0 && Math.floor(animTime * 16) % 2 === 0) {
+    ctx.globalAlpha = 0.45;
+  }
 
   // Headlight beams projecting forward
   const beamGrad = ctx.createLinearGradient(0, -28, 0, -150);
