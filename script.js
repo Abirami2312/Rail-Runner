@@ -229,6 +229,7 @@ nextRunBtn.addEventListener('click', () => startGame(currentLevel === 1 ? 2 : 1)
 function spawnObstacle() {
   const lane = Math.floor(Math.random() * 2);
   const isLowBarrier = Math.random() < 0.35;
+  const isMoving = Math.random() < 0.45;
   obstacles.push({
     lane,
     x: LANES[lane],
@@ -236,6 +237,9 @@ function spawnObstacle() {
     width: isLowBarrier ? 64 : 74,
     height: isLowBarrier ? 34 : 110,
     jumpable: isLowBarrier,
+    moving: isMoving,
+    moveDir: lane === 0 ? 1 : -1,
+    moveSpeed: isMoving ? (currentLevel === 2 ? 120 : 90) : 0,
     color: isLowBarrier ? '#f59e0b' : '#ef4444'
   });
 }
@@ -373,6 +377,17 @@ function update(dt) {
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const obs = obstacles[i];
     obs.y += speed * dt;
+
+    if (obs.moving) {
+      obs.x += obs.moveDir * obs.moveSpeed * dt;
+      if (obs.x >= LANES[1]) {
+        obs.x = LANES[1];
+        obs.moveDir = -1;
+      } else if (obs.x <= LANES[0]) {
+        obs.x = LANES[0];
+        obs.moveDir = 1;
+      }
+    }
 
     const hitX = Math.abs(player.x - obs.x) < (player.width + obs.width) * 0.42;
     const hitY = Math.abs(player.y - obs.y) < (player.height + obs.height) * 0.42;
@@ -535,6 +550,17 @@ function draw() {
     // Train headlights / barrier stripes
     ctx.fillStyle = obs.jumpable ? '#fef3c7' : '#fca5a5';
     ctx.fillRect(obs.x - obs.width / 2 + 8, obs.y + obs.height / 2 - 14, obs.width - 16, 6);
+
+    // Moving blocker indicator
+    if (obs.moving) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(obs.x - 10, obs.y - 6, 20, 12);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(obs.moveDir > 0 ? '>' : '<', obs.x, obs.y);
+    }
   }
 
   // Draw player shadow
