@@ -7,14 +7,21 @@ const healthEl = document.getElementById('health');
 const highScoreEl = document.getElementById('high-score');
 const finalScoreEl = document.getElementById('finalScore');
 const finalCoinsEl = document.getElementById('finalCoins');
+const completeScoreEl = document.getElementById('completeScore');
+const completeCoinsEl = document.getElementById('completeCoins');
+const completeTitleEl = document.getElementById('completeTitle');
 const startScreen = document.getElementById('startScreen');
 const gameOverScreen = document.getElementById('gameOverScreen');
+const levelCompleteScreen = document.getElementById('levelCompleteScreen');
 const startBtn = document.getElementById('startBtn');
 const trainingBtn = document.getElementById('trainingBtn');
 const restartBtn = document.getElementById('restartBtn');
+const nextRunBtn = document.getElementById('nextRunBtn');
 
-const LANES = [200, 400];
+let LANES = [200, 400];
 const PLAYER_Y = 670;
+let wallWidth = 72;
+let currentLevel = 1;
 
 let animationId = null;
 let lastTime = 0;
@@ -36,6 +43,7 @@ let animTime = 0;
 let wheelAngle = 0;
 let dangerDetected = false;
 let shakeTimer = 0;
+let checkpoint = null;
 
 const player = {
   lane: 0,
@@ -68,6 +76,7 @@ function resetGame() {
   trackDamages = [];
   dangerDetected = false;
   shakeTimer = 0;
+  checkpoint = isTrainingMode ? null : { y: -2600 };
 
   player.lane = 0;
   player.x = LANES[0];
@@ -80,18 +89,35 @@ function resetGame() {
   healthEl.textContent = '3';
 }
 
-function startGame() {
+function startGame(level = 1) {
   isTrainingMode = false;
+  currentLevel = level;
+  if (currentLevel === 2) {
+    // Level 2: narrower navigation areas and more damaged sections
+    LANES = [225, 375];
+    wallWidth = 122;
+  } else {
+    LANES = [200, 400];
+    wallWidth = 72;
+  }
   resetGame();
+  if (currentLevel === 2) {
+    speed = 390;
+    damageTimer = 0.45;
+  }
   isRunning = true;
   startScreen.classList.add('hidden');
   gameOverScreen.classList.add('hidden');
+  levelCompleteScreen.classList.add('hidden');
   lastTime = performance.now();
   animationId = requestAnimationFrame(gameLoop);
 }
 
 function startTraining() {
   isTrainingMode = true;
+  currentLevel = 1;
+  LANES = [200, 400];
+  wallWidth = 72;
   resetGame();
   speed = 240;
   // Pre-place a few spaced-out damaged track sections for practice (no time limit)
@@ -103,8 +129,32 @@ function startTraining() {
   isRunning = true;
   startScreen.classList.add('hidden');
   gameOverScreen.classList.add('hidden');
+  levelCompleteScreen.classList.add('hidden');
   lastTime = performance.now();
   animationId = requestAnimationFrame(gameLoop);
+}
+
+function completeLevel() {
+  isRunning = false;
+  if (animationId) cancelAnimationFrame(animationId);
+
+  const finalScore = Math.floor(score);
+  if (finalScore > highScore) {
+    highScore = finalScore;
+    localStorage.setItem('railRunnerHighScore', String(highScore));
+    highScoreEl.textContent = highScore;
+  }
+
+  completeScoreEl.textContent = finalScore;
+  completeCoinsEl.textContent = coins;
+  if (currentLevel === 1) {
+    completeTitleEl.textContent = 'LEVEL 1 COMPLETE!';
+    nextRunBtn.textContent = 'NEXT LEVEL (LEVEL 2)';
+  } else {
+    completeTitleEl.textContent = 'LEVEL 2 COMPLETE!';
+    nextRunBtn.textContent = 'PLAY AGAIN';
+  }
+  levelCompleteScreen.classList.remove('hidden');
 }
 
 function takeDamage() {
@@ -171,9 +221,10 @@ document.addEventListener('keyup', (e) => {
   keys[e.key] = false;
 });
 
-startBtn.addEventListener('click', startGame);
+startBtn.addEventListener('click', () => startGame(1));
 trainingBtn.addEventListener('click', startTraining);
-restartBtn.addEventListener('click', () => (isTrainingMode ? startTraining() : startGame()));
+restartBtn.addEventListener('click', () => (isTrainingMode ? startTraining() : startGame(currentLevel)));
+nextRunBtn.addEventListener('click', () => startGame(currentLevel === 1 ? 2 : 1));
 
 function spawnObstacle() {
   const lane = Math.floor(Math.random() * 2);
@@ -223,6 +274,15 @@ function update(dt) {
   animTime += dt;
   wheelAngle += (speed * dt) * 0.08;
 
+  // Finishing checkpoint for Level 1
+  if (checkpoint) {
+    checkpoint.y += speed * dt;
+    if (checkpoint.y >= player.y) {
+      completeLevel();
+      return;
+    }
+  }
+
   // Smooth horizontal lane transition, clamped to the two railway tracks
   const targetX = LANES[player.lane];
   player.x += (targetX - player.x) * Math.min(1, dt * 16);
@@ -267,7 +327,9 @@ function update(dt) {
     damageTimer -= dt;
     if (damageTimer <= 0) {
       spawnTrackDamage();
-      damageTimer = 0.9 + Math.random() * 1.1;
+      damageTimer = currentLevel === 2
+        ? 0.45 + Math.random() * 0.55
+        : 0.9 + Math.random() * 1.1;
     }
   }
 
@@ -356,17 +418,17 @@ function drawTracks() {
 
   // Side industrial walls / warehouse platforms
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(0, 0, 72, canvas.height);
-  ctx.fillRect(canvas.width - 72, 0, 72, canvas.height);
+  ctx.fillRect(0, 0, wallWidth, canvas.height);
+  ctx.fillRect(canvas.width - wallWidth, 0, wallWidth, canvas.height);
 
   // Hazard-striped concrete curbs
   for (let y = trackOffset - 48; y < canvas.height; y += 48) {
     ctx.fillStyle = '#eab308';
-    ctx.fillRect(66, y, 6, 24);
-    ctx.fillRect(canvas.width - 72, y, 6, 24);
+    ctx.fillRect(wallWidth - 6, y, 6, 24);
+    ctx.fillRect(canvas.width - wallWidth, y, 6, 24);
     ctx.fillStyle = '#111827';
-    ctx.fillRect(66, y + 24, 6, 24);
-    ctx.fillRect(canvas.width - 72, y + 24, 6, 24);
+    ctx.fillRect(wallWidth - 6, y + 24, 6, 24);
+    ctx.fillRect(canvas.width - wallWidth, y + 24, 6, 24);
   }
 
   // Two railway tracks with ballast, wooden sleepers, and steel rails
@@ -426,6 +488,26 @@ function drawTracks() {
       ctx.lineTo(dmg.x + 18, dmg.y - 8);
       ctx.stroke();
     }
+  }
+
+  // Draw finishing checkpoint banner across both tracks
+  if (checkpoint && checkpoint.y > -60 && checkpoint.y < canvas.height + 60) {
+    const cy = checkpoint.y;
+    const squareSize = 20;
+    for (let x = wallWidth; x < canvas.width - wallWidth; x += squareSize) {
+      const idx = Math.floor((x - wallWidth) / squareSize);
+      ctx.fillStyle = idx % 2 === 0 ? '#22c55e' : '#f8fafc';
+      ctx.fillRect(x, cy - 12, squareSize, 12);
+      ctx.fillStyle = idx % 2 === 0 ? '#f8fafc' : '#22c55e';
+      ctx.fillRect(x, cy, squareSize, 12);
+    }
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(canvas.width / 2 - 95, cy - 11, 190, 22);
+    ctx.fillStyle = '#4ade80';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`FINISH - LEVEL ${currentLevel}`, canvas.width / 2, cy);
   }
 }
 
