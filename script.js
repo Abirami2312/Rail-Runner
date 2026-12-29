@@ -290,16 +290,43 @@ function draw() {
   ctx.ellipse(player.x, player.y + 22, 20 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Draw player
+  // Draw 2D railway maintenance vehicle
   const drawY = player.y - player.jumpZ;
-  ctx.fillStyle = '#38bdf8';
+  const vx = player.x;
+  const vy = drawY;
+
+  // Steel rail wheels
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(vx - 26, vy - 20, 6, 12);
+  ctx.fillRect(vx + 20, vy - 20, 6, 12);
+  ctx.fillRect(vx - 26, vy + 8, 6, 12);
+  ctx.fillRect(vx + 20, vy + 8, 6, 12);
+
+  // Main yellow maintenance vehicle body
+  ctx.fillStyle = '#f59e0b';
   ctx.beginPath();
-  ctx.roundRect(player.x - player.width / 2, drawY - player.height / 2, player.width, player.height, 10);
+  ctx.roundRect(vx - 22, vy - 28, 44, 56, 8);
   ctx.fill();
 
-  // Player visor
-  ctx.fillStyle = '#e0f2fe';
-  ctx.fillRect(player.x - 12, drawY - 16, 24, 10);
+  // Front hazard bumper
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(vx - 20, vy - 28, 40, 6);
+
+  // Cab windshield
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.roundRect(vx - 15, vy - 18, 30, 14, 4);
+  ctx.fill();
+
+  // Rear flatbed / tool rack
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(vx - 16, vy + 2, 32, 18);
+
+  // Amber warning beacon on roof
+  ctx.beginPath();
+  ctx.arc(vx, vy - 2, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#fef08a';
+  ctx.fill();
 }
 
 function gameLoop(now) {
@@ -315,5 +342,5 @@ function gameLoop(now) {
   }
 }
 
-// Initial background render
-drawTracks();
+// Initial render showing tracks and maintenance vehicle at starting point
+draw();
