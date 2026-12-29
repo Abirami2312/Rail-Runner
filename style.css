@@ -156,6 +156,19 @@ kbd {
   box-shadow: 0 14px 30px rgba(37, 99, 235, 0.55);
 }
 
-.btn:active {
-  transform: translateY(0);
+.start-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+
+.btn-secondary {
+  background: linear-gradient(135deg, #334155, #1e293b);
+  border: 1px solid #475569;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.btn-secondary:hover {
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
 }

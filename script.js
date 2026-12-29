@@ -10,6 +10,7 @@ const finalCoinsEl = document.getElementById('finalCoins');
 const startScreen = document.getElementById('startScreen');
 const gameOverScreen = document.getElementById('gameOverScreen');
 const startBtn = document.getElementById('startBtn');
+const trainingBtn = document.getElementById('trainingBtn');
 const restartBtn = document.getElementById('restartBtn');
 
 const LANES = [200, 400];
@@ -18,6 +19,7 @@ const PLAYER_Y = 670;
 let animationId = null;
 let lastTime = 0;
 let isRunning = false;
+let isTrainingMode = false;
 
 let score = 0;
 let coins = 0;
@@ -79,7 +81,25 @@ function resetGame() {
 }
 
 function startGame() {
+  isTrainingMode = false;
   resetGame();
+  isRunning = true;
+  startScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  lastTime = performance.now();
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+function startTraining() {
+  isTrainingMode = true;
+  resetGame();
+  speed = 240;
+  // Pre-place a few spaced-out damaged track sections for practice (no time limit)
+  trackDamages = [
+    { lane: 0, x: LANES[0], y: 180, height: 84, type: 'missing_sleepers' },
+    { lane: 1, x: LANES[1], y: -80, height: 84, type: 'broken_rail' },
+    { lane: 0, x: LANES[0], y: -360, height: 84, type: 'damaged_section' }
+  ];
   isRunning = true;
   startScreen.classList.add('hidden');
   gameOverScreen.classList.add('hidden');
@@ -152,7 +172,8 @@ document.addEventListener('keyup', (e) => {
 });
 
 startBtn.addEventListener('click', startGame);
-restartBtn.addEventListener('click', startGame);
+trainingBtn.addEventListener('click', startTraining);
+restartBtn.addEventListener('click', () => (isTrainingMode ? startTraining() : startGame()));
 
 function spawnObstacle() {
   const lane = Math.floor(Math.random() * 2);
@@ -192,7 +213,9 @@ function spawnTrackDamage() {
 }
 
 function update(dt) {
-  speed += dt * 10;
+  if (!isTrainingMode) {
+    speed += dt * 10;
+  }
   score += dt * 25;
   scoreEl.textContent = Math.floor(score);
 
@@ -227,23 +250,25 @@ function update(dt) {
     }
   }
 
-  // Spawners
-  spawnTimer -= dt;
-  if (spawnTimer <= 0) {
-    spawnObstacle();
-    spawnTimer = Math.max(0.55, 1.35 - (speed - 340) / 800);
-  }
+  // Spawners (training mode only loops a few damaged track sections, no obstacles or time limit)
+  if (!isTrainingMode) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnObstacle();
+      spawnTimer = Math.max(0.55, 1.35 - (speed - 340) / 800);
+    }
 
-  coinTimer -= dt;
-  if (coinTimer <= 0) {
-    spawnCoin();
-    coinTimer = 0.6 + Math.random() * 0.6;
-  }
+    coinTimer -= dt;
+    if (coinTimer <= 0) {
+      spawnCoin();
+      coinTimer = 0.6 + Math.random() * 0.6;
+    }
 
-  damageTimer -= dt;
-  if (damageTimer <= 0) {
-    spawnTrackDamage();
-    damageTimer = 0.9 + Math.random() * 1.1;
+    damageTimer -= dt;
+    if (damageTimer <= 0) {
+      spawnTrackDamage();
+      damageTimer = 0.9 + Math.random() * 1.1;
+    }
   }
 
   dangerDetected = false;
@@ -273,7 +298,12 @@ function update(dt) {
     }
 
     if (dmg.y > canvas.height + 120) {
-      trackDamages.splice(i, 1);
+      if (isTrainingMode) {
+        // Recycle the training damaged section back to the top
+        dmg.y = -180;
+      } else {
+        trackDamages.splice(i, 1);
+      }
     }
   }
 
